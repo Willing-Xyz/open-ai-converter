@@ -91,7 +91,7 @@ func handleChatNonStream(w http.ResponseWriter, url, apiKey string, reqBody []by
 }
 
 func handleChatStreamViaResponses(w http.ResponseWriter, url, apiKey string, reqBody []byte, model string) {
-	resp, err := doUpstreamRequest(url, apiKey, reqBody)
+	resp, err := doUpstreamStreamRequest(url, apiKey, reqBody)
 	if err != nil {
 		writeError(w, http.StatusBadGateway, "upstream error: "+err.Error())
 		return
@@ -356,7 +356,7 @@ func handleResponsesNonStream(w http.ResponseWriter, url, apiKey string, reqBody
 }
 
 func handleResponsesStreamViaChat(w http.ResponseWriter, url, apiKey string, reqBody []byte, model string) {
-	resp, err := doUpstreamRequest(url, apiKey, reqBody)
+	resp, err := doUpstreamStreamRequest(url, apiKey, reqBody)
 	if err != nil {
 		writeError(w, http.StatusBadGateway, "upstream error: "+err.Error())
 		return
@@ -717,13 +717,21 @@ var httpClient = &http.Client{
 }
 
 func doUpstreamRequest(url, apiKey string, body []byte) (*http.Response, error) {
+	return doUpstreamRequestWithAccept(url, apiKey, body, "application/json")
+}
+
+func doUpstreamStreamRequest(url, apiKey string, body []byte) (*http.Response, error) {
+	return doUpstreamRequestWithAccept(url, apiKey, body, "text/event-stream")
+}
+
+func doUpstreamRequestWithAccept(url, apiKey string, body []byte, accept string) (*http.Response, error) {
 	req, err := http.NewRequest("POST", url, bytes.NewReader(body))
 	if err != nil {
 		return nil, err
 	}
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Authorization", "Bearer "+apiKey)
-	req.Header.Set("Accept", "text/event-stream")
+	req.Header.Set("Accept", accept)
 
 	log.Printf("[upstream] POST %s (%d bytes)", url, len(body))
 	return httpClient.Do(req)
